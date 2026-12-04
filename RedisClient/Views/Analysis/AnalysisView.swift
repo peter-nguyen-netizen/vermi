@@ -24,10 +24,9 @@ struct AnalysisContent: View {
         VStack(spacing: 0) {
             // Header
             HStack(spacing: Theme.spacing.lg) {
-                Text("Memory Analysis")
+                Text("Memory analysis")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.textSecondary)
-                    .textCase(.uppercase)
 
                 Picker("", selection: $sampleLimit) {
                     Text("Sample 500").tag(500)
@@ -95,8 +94,8 @@ struct AnalysisContent: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.spacing.xxl) {
-                        breakdown("By Type", viewModel.byType)
-                        breakdown("By Namespace", viewModel.byNamespace)
+                        breakdown("By type", viewModel.byType)
+                        breakdown("By namespace", viewModel.byNamespace)
                         topKeysSection
                     }
                     .padding(Theme.spacing.xl)
@@ -112,7 +111,7 @@ struct AnalysisContent: View {
         VStack(alignment: .leading, spacing: Theme.spacing.md) {
             Text(title)
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundColor(Theme.colors.textSecondary).textCase(.uppercase)
+                .foregroundColor(Theme.colors.textSecondary)
             let maxSize = groups.first?.totalSize ?? 1
             VStack(spacing: 2) {
                 ForEach(groups.prefix(8)) { g in
@@ -141,9 +140,9 @@ struct AnalysisContent: View {
 
     private var topKeysSection: some View {
         VStack(alignment: .leading, spacing: Theme.spacing.md) {
-            Text("Biggest Keys")
+            Text("Biggest keys")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundColor(Theme.colors.textSecondary).textCase(.uppercase)
+                .foregroundColor(Theme.colors.textSecondary)
             VStack(spacing: 0) {
                 ForEach(Array(viewModel.topKeys.enumerated()), id: \.element.id) { i, s in
                     TopKeyRow(stat: s, even: i.isMultiple(of: 2),
@@ -165,11 +164,7 @@ struct AnalysisContent: View {
     }
 
     private func formatBytes(_ size: Int) -> String {
-        let mb = Double(size) / (1024 * 1024)
-        if mb >= 1 { return String(format: "%.1f MB", mb) }
-        let kb = Double(size) / 1024
-        if kb >= 1 { return String(format: "%.0f KB", kb) }
-        return "\(size) B"
+        ByteFormat.string(size)
     }
 }
 

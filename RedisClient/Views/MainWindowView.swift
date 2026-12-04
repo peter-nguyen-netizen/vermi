@@ -188,7 +188,7 @@ struct TopBar: View {
                     }
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
                         .foregroundColor(Theme.colors.primary)
                         .frame(width: 30, height: 30)
                         .background(Theme.colors.surface)
@@ -212,7 +212,7 @@ struct TopBar: View {
                             .truncationMode(.middle)
                         if let ms = tab.latencyMs {
                             Text("\(ms)ms")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
                                 .foregroundColor(latencyColor(ms))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
@@ -281,7 +281,7 @@ struct ConnectionTabChip: View {
                 .frame(width: 8, height: 8)
 
             Text(tabDisplayName)
-                .font(.system(size: 13, weight: isActive ? .bold : .semibold, design: .rounded))
+                .font(.system(size: 13, weight: isActive ? .semibold : .medium, design: .rounded))
                 .foregroundColor(isActive ? Theme.colors.text : Theme.colors.textSecondary)
                 .lineLimit(1)
 
@@ -289,7 +289,7 @@ struct ConnectionTabChip: View {
                 Task { await appState.closeConnectionTab(tab.id) }
             }) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.textTertiary)
                     .frame(width: 16, height: 16)
                     .background(isHovering ? Theme.colors.surfaceActive : Color.clear)
@@ -415,7 +415,7 @@ struct FunctionTabButton: View {
                 Image(systemName: icon)
                     .font(.system(size: 12, design: .rounded))
                 Text(title)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
@@ -532,7 +532,7 @@ struct TrafficDot: View {
                     .frame(width: 13, height: 13)
                 if isHovering {
                     Image(systemName: hoverIcon)
-                        .font(.system(size: 7, weight: .bold))
+                        .font(.system(size: 7, weight: .semibold))
                         .foregroundColor(.black.opacity(0.5))
                 }
             }

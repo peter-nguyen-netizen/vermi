@@ -60,15 +60,15 @@ struct AppearanceToggle: View {
     }
 }
 
-/// Subtle diagonal gradient tinted with the accent, used behind whole screens.
+/// Subtle diagonal wash of the accent, used behind whole screens. One hue
+/// only (accent fading into the background), never accent-to-another-hue.
 struct GradientBackground: View {
     var body: some View {
         LinearGradient(
             colors: [
                 Theme.colors.primary.opacity(0.06),
                 Theme.colors.background,
-                Theme.colors.background,
-                Theme.colors.info.opacity(0.05)
+                Theme.colors.background
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing

@@ -136,7 +136,7 @@ struct KeyBrowserHeader: View {
                                 .truncationMode(.middle)
                             Button(action: { viewModel.removeSavedPattern(pattern) }) {
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 7, weight: .bold))
+                                    .font(.system(size: 7, weight: .semibold))
                             }
                             .buttonStyle(.plain).handCursor()
                             .help("Remove saved pattern")
@@ -404,7 +404,7 @@ struct KeyListPane: View {
                 HStack(spacing: Theme.spacing.sm) {
                     ProgressView()
                         .scaleEffect(0.6)
-                    Text("Loading...")
+                    Text("Loading…")
                         .font(.system(size: 12, design: .rounded))
                         .foregroundColor(Theme.colors.textTertiary)
                 }
@@ -496,7 +496,7 @@ struct AddKeySheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("New Key")
+                Text("New key")
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                 Spacer()
                 Button(action: { dismiss() }) {
@@ -521,7 +521,7 @@ struct AddKeySheet: View {
                     TextField("none", text: $ttl).inputField().onSubmit(create)
                 }
                 if ttlInvalid {
-                    Text("TTL must be a whole number of seconds.")
+                    Text("TTL must be a whole number of seconds")
                         .font(.system(size: 11, design: .rounded))
                         .foregroundColor(Theme.colors.error)
                 }
@@ -662,7 +662,7 @@ struct KeyTreeRow: View {
                 // Indent + disclosure
                 if node.isFolder {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.system(size: 9, weight: .semibold))
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                         .foregroundColor(isSelected ? .white : Theme.colors.textTertiary)
                         .frame(width: 12)
@@ -790,12 +790,7 @@ struct KeyListItem: View {
     private var sizeLoaded: Bool { viewModel.keySizes[key] != nil }
 
     private var sizeText: String {
-        let bytes = viewModel.keySizes[key] ?? 0
-        let mb = Double(bytes) / (1024 * 1024)
-        if mb >= 1 { return String(format: "%.1f MB", mb) }
-        let kb = Double(bytes) / 1024
-        if kb >= 1 { return String(format: "%.0f KB", kb) }
-        return "\(bytes) B"
+        ByteFormat.string(viewModel.keySizes[key] ?? 0)
     }
 
     var body: some View {
@@ -830,11 +825,11 @@ struct KeyListItem: View {
             // once the background loader resolves the real size.
             Text(sizeText)
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundColor(isSelected ? .white : Theme.colors.textSecondary)
+                .foregroundColor(isSelected ? Theme.colors.primary : Theme.colors.textSecondary)
                 .opacity(sizeLoaded ? 1 : 0.4)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(isSelected ? Color.white.opacity(0.2) : Theme.colors.muted)
+                .background(isSelected ? Theme.colors.primary.opacity(0.12) : Theme.colors.muted)
                 .cornerRadius(8)
         }
         .padding(.horizontal, Theme.spacing.md)
@@ -1022,9 +1017,9 @@ struct KeyDetailPane: View {
         }
         .background(Theme.colors.background)
         .tabAlert(
-            "Delete Key?",
+            "Delete key?",
             isPresented: $showDeleteConfirm,
-            message: "This cannot be undone.",
+            message: "This can’t be undone",
             buttons: [
                 .cancel(),
                 .destructive("Delete") {
@@ -1035,7 +1030,7 @@ struct KeyDetailPane: View {
             ]
         )
         .tabAlert(
-            "Rename Key",
+            "Rename key",
             isPresented: $showRename,
             buttons: [
                 .cancel(),
@@ -1056,7 +1051,7 @@ struct KeyDetailPane: View {
         .tabAlert(
             "Set TTL (seconds)",
             isPresented: $showTTL,
-            message: "Expire the key after N seconds.",
+            message: "The key expires after this many seconds",
             buttons: [
                 .cancel(),
                 .normal("Set") {
@@ -1095,18 +1090,7 @@ struct KeyDetailPane: View {
     }
 
     private func formatBytes(_ size: Int) -> String {
-        if size == 0 { return "0 B" }
-        let units = ["B", "KB", "MB", "GB"]
-        let bytes = Double(size)
-        var unitIndex = 0
-        var value = bytes
-
-        while value >= 1024 && unitIndex < units.count - 1 {
-            value /= 1024
-            unitIndex += 1
-        }
-
-        return String(format: "%.1f %@", value, units[unitIndex])
+        ByteFormat.string(size)
     }
 
     private func formatTTL(_ ttl: Int) -> String {
@@ -1273,7 +1257,6 @@ struct TypedValueViewer: View {
                 Text("Value")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.textTertiary)
-                    .textCase(.uppercase)
 
                 // Find in value — read-only JSON view and the string editor
                 // (both highlight + scroll to match). Hidden for the structured
@@ -1467,7 +1450,7 @@ struct TypedValueViewer: View {
         .tabAlert(
             "Discard changes?",
             isPresented: $showCancelConfirm,
-            message: "Your edits to this value have not been saved.",
+            message: "Your edits to this value haven’t been saved",
             buttons: [
                 .cancel("Keep Editing"),
                 .destructive("Discard") { isEditing = false },
@@ -1494,11 +1477,7 @@ struct LargeValuePrompt: View {
     let bytes: Int
     let onLoad: () -> Void
 
-    private var sizeText: String {
-        let mb = Double(bytes) / (1024 * 1024)
-        if mb >= 1 { return String(format: "%.1f MB", mb) }
-        return String(format: "%.0f KB", Double(bytes) / 1024)
-    }
+    private var sizeText: String { ByteFormat.string(bytes) }
 
     var body: some View {
         VStack(spacing: Theme.spacing.lg) {
@@ -1509,7 +1488,7 @@ struct LargeValuePrompt: View {
                 Text("Large value — \(sizeText)")
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.text)
-                Text("Not loaded automatically to keep the app responsive.")
+                Text("Not loaded automatically, to keep the app responsive")
                     .font(.system(size: 12, design: .rounded))
                     .foregroundColor(Theme.colors.textTertiary)
                     .multilineTextAlignment(.center)
@@ -1542,12 +1521,10 @@ struct MetadataBadge: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .foregroundColor(Theme.colors.textTertiary)
-                .textCase(.uppercase)
-                .tracking(0.6)
             Text(value)
-                .font(.system(size: 14, weight: .heavy, design: .monospaced))
+                .font(.system(size: 14, weight: .semibold, design: .monospaced))
                 .foregroundColor(valueColor)
         }
         .padding(.horizontal, 14)

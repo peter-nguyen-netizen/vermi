@@ -163,7 +163,7 @@ struct ToastRow: View {
 
             Button(action: onClose) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.textTertiary)
                     .frame(width: 16, height: 16)
                     .background(isHovering ? Theme.colors.muted : Color.clear)

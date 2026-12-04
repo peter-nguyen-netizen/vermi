@@ -74,7 +74,11 @@ final class MonitoringViewModel: NSObject, ObservableObject {
                 maxMemory = formatBytes(info.memory["maxmemory"] ?? "0")
                 connectedClients = info.clients["connected_clients"] ?? "—"
 
-                if let totalCommands = info.stats["total_commands_processed"],
+                // Current rate when the server reports it; otherwise fall
+                // back to the lifetime average (total commands / uptime).
+                if let ops = info.stats["instantaneous_ops_per_sec"], let n = Int(ops) {
+                    commandsPerSecond = "\(n.formatted()) ops/sec"
+                } else if let totalCommands = info.stats["total_commands_processed"],
                    let uptimeSeconds = info.server["uptime_in_seconds"] {
                     if let cmds = Int(totalCommands), let uptime = Int(uptimeSeconds), uptime > 0 {
                         let cps = Double(cmds) / Double(uptime)
@@ -91,16 +95,7 @@ final class MonitoringViewModel: NSObject, ObservableObject {
 
     private func formatBytes(_ bytesStr: String) -> String {
         guard let bytes = Int64(bytesStr) else { return bytesStr }
-        let units = ["B", "KB", "MB", "GB"]
-        var value = Double(bytes)
-        var unitIndex = 0
-
-        while value >= 1024 && unitIndex < units.count - 1 {
-            value /= 1024
-            unitIndex += 1
-        }
-
-        return String(format: "%.2f %@", value, units[unitIndex])
+        return ByteFormat.string(bytes)
     }
 
     private func formatUptime(_ secondsStr: String) -> String {

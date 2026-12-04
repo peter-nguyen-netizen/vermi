@@ -344,7 +344,6 @@ extension View {
         self
             .font(.system(size: 13, weight: .semibold, design: .rounded))
             .foregroundColor(Theme.colors.textSecondary)
-            .textCase(.uppercase)
     }
 }
 
@@ -379,8 +378,8 @@ struct TypeBadge: View {
     let type: String
 
     var body: some View {
-        Text(type.uppercased())
-            .font(.system(size: 10, weight: .bold, design: .monospaced))
+        Text(type.lowercased())
+            .font(.system(size: 10, weight: .semibold, design: .monospaced))
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
             .foregroundColor(.white)
@@ -430,7 +429,7 @@ struct SectionDivider: View {
     var body: some View {
         HStack(spacing: Theme.spacing.md) {
             if let label = label {
-                Text(label.uppercased())
+                Text(label)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.textTertiary)
             }

@@ -282,7 +282,7 @@ struct CommandInputPane: View {
                     HStack(spacing: 4) {
                         ForEach(Array(syntaxTokens.enumerated()), id: \.offset) { i, tok in
                             Text(tok)
-                                .font(.system(size: 12, weight: i == tokenIndex ? .bold : .regular, design: .monospaced))
+                                .font(.system(size: 12, weight: i == tokenIndex ? .semibold : .regular, design: .monospaced))
                                 .foregroundColor(i == tokenIndex ? Theme.colors.primary : Theme.colors.text)
                         }
                     }

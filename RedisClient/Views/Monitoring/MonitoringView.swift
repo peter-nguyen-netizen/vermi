@@ -40,31 +40,30 @@ struct MonitoringContent: View {
                         spacing: Theme.spacing.md
                     ) {
                         MetricCard(title: "Uptime", value: viewModel.uptime,
-                                   icon: "clock.fill", color: Theme.colors.info)
-                        MetricCard(title: "Memory Used", value: viewModel.usedMemory,
-                                   icon: "memorychip.fill", color: Theme.colors.warning)
-                        MetricCard(title: "Max Memory", value: viewModel.maxMemory,
-                                   icon: "memorychip", color: Theme.colors.error)
-                        MetricCard(title: "Connected Clients", value: viewModel.connectedClients,
-                                   icon: "person.fill", color: Theme.colors.success)
-                        MetricCard(title: "Commands/sec", value: viewModel.commandsPerSecond,
-                                   icon: "bolt.fill", color: Theme.colors.primary)
+                                   icon: "clock.fill", color: Theme.colors.textSecondary)
+                        MetricCard(title: "Memory used", value: viewModel.usedMemory,
+                                   icon: "memorychip.fill", color: Theme.colors.textSecondary)
+                        MetricCard(title: "Max memory", value: viewModel.maxMemory,
+                                   icon: "memorychip", color: Theme.colors.textSecondary)
+                        MetricCard(title: "Connected clients", value: viewModel.connectedClients,
+                                   icon: "person.fill", color: Theme.colors.textSecondary)
+                        MetricCard(title: "Ops per second", value: viewModel.commandsPerSecond,
+                                   icon: "bolt.fill", color: Theme.colors.textSecondary)
                     }
 
                     // Server Info
                     if let info = viewModel.serverInfo {
                         VStack(alignment: .leading, spacing: Theme.spacing.md) {
-                            Text("Server Info")
+                            Text("Server info")
                                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                                 .foregroundColor(Theme.colors.textSecondary)
-                                .textCase(.uppercase)
 
                             VStack(spacing: 0) {
-                                InfoRow(title: "Redis Version", value: info.server["redis_version"] ?? "—")
+                                InfoRow(title: "Redis version", value: info.server["redis_version"] ?? "—")
                                 InfoRow(title: "OS", value: info.server["os"] ?? "—")
-                                InfoRow(title: "TCP Port", value: info.server["tcp_port"] ?? "—")
-                                InfoRow(title: "Uptime Seconds", value: info.server["uptime_in_seconds"] ?? "—")
-                                InfoRow(title: "Database Keys", value: dbKeyCount(info.keyspace["db0"]))
+                                InfoRow(title: "TCP port", value: info.server["tcp_port"] ?? "—")
+                                InfoRow(title: "Uptime in seconds", value: info.server["uptime_in_seconds"] ?? "—")
+                                InfoRow(title: "Keys in db0", value: dbKeyCount(info.keyspace["db0"]))
                             }
                             .background(Theme.colors.surface)
                             .overlay(
@@ -134,7 +133,6 @@ struct MonitoringHeader: View {
             Text("Monitoring")
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                 .foregroundColor(Theme.colors.textSecondary)
-                .textCase(.uppercase)
 
             Spacer()
 
@@ -202,13 +200,12 @@ struct MetricCard: View {
                 Text(title)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.textSecondary)
-                    .textCase(.uppercase)
                     .lineLimit(1)
                 Spacer()
             }
 
             Text(value.isEmpty ? "—————" : value)
-                .font(.system(size: 21, weight: .bold, design: .monospaced))
+                .font(.system(size: 21, weight: .semibold, design: .monospaced))
                 .foregroundColor(Theme.colors.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)

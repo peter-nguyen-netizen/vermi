@@ -86,7 +86,6 @@ struct PubSubSubscriberPane: View {
                 Text("Subscribe")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.textSecondary)
-                    .textCase(.uppercase)
                 Spacer()
             }
             .padding(.horizontal, Theme.spacing.lg)
@@ -157,7 +156,7 @@ struct PubSubSubscriberPane: View {
 
                 Button(action: subscribe) {
                     Image(systemName: "plus")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundColor(.white)
                         .frame(width: Theme.sizes.buttonHeight, height: Theme.sizes.buttonHeight)
                         .background(Theme.colors.primary)
@@ -192,7 +191,6 @@ struct PubSubPublisherPane: View {
                 Text("Publish")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.textSecondary)
-                    .textCase(.uppercase)
                 Spacer()
             }
             .padding(.horizontal, Theme.spacing.lg)

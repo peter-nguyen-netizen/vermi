@@ -89,14 +89,13 @@ struct StructuredValueEditor: View {
     private var header: some View {
         HStack(spacing: Theme.spacing.lg) {
             if let leftTitle = columnTitles.left {
-                Text(leftTitle.uppercased())
+                Text(leftTitle)
                     .frame(width: leftColWidth, alignment: .leading)
             }
-            Text(columnTitles.right.uppercased())
+            Text(columnTitles.right)
             Spacer(minLength: 0)
         }
-        .font(.system(size: 10, weight: .bold, design: .rounded))
-        .tracking(0.8)
+        .font(.system(size: 10, weight: .semibold, design: .rounded))
         .foregroundColor(Theme.colors.textTertiary)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
