@@ -2,11 +2,12 @@ import SwiftUI
 
 struct PubSubView: View {
     @EnvironmentObject var appState: AppState
+    @Environment(\.connectionTabId) private var tabId
     @State private var leftWidth: CGFloat = 280
 
     // Per-tab view model so subscriptions/messages survive tab switches.
     private var viewModel: PubSubViewModel {
-        appState.activePubSubViewModel ?? PubSubViewModel()
+        appState.tab(tabId)?.pubSubViewModel ?? PubSubViewModel()
     }
 
     var body: some View {

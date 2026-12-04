@@ -4,21 +4,22 @@ import SwiftUI
 /// shows its own server's metrics instead of the first tab's cached numbers.
 struct MonitoringView: View {
     @EnvironmentObject var appState: AppState
+    @Environment(\.connectionTabId) private var tabId
 
     var body: some View {
-        if let tabId = appState.activeTabId,
-           let viewModel = appState.activeMonitoringViewModel {
+        if let viewModel = appState.tab(tabId)?.monitoringViewModel {
             MonitoringContent(viewModel: viewModel)
                 .environmentObject(appState)
-                // Re-identify per connection tab so switching tabs runs
-                // onDisappear/onAppear and moves the poll timer with it.
-                .id(tabId)
         }
     }
 }
 
 struct MonitoringContent: View {
     @EnvironmentObject var appState: AppState
+    @Environment(\.connectionTabId) private var tabId
+    /// Hidden connection tabs stay mounted (DetailPane), so onAppear/onDisappear
+    /// no longer fire on a tab switch — poll only while this tab is on screen.
+    @Environment(\.isActiveConnectionTab) private var isActiveTab
     @ObservedObject var viewModel: MonitoringViewModel
 
     var body: some View {
@@ -98,11 +99,14 @@ struct MonitoringContent: View {
         .onAppear {
             // Keep this tab's last numbers on screen; the immediate first poll
             // of startMonitoring() refreshes them without a skeleton flash.
-            if let client = appState.activeClient { viewModel.setClient(client) }
-            viewModel.startMonitoring()
+            if let client = appState.tab(tabId)?.redisClient { viewModel.setClient(client) }
+            if isActiveTab { viewModel.startMonitoring() }
         }
         .onDisappear {
             viewModel.stopMonitoring()
+        }
+        .onChange(of: isActiveTab) { active in
+            if active { viewModel.startMonitoring() } else { viewModel.stopMonitoring() }
         }
         .onChange(of: viewModel.errorMessage) { msg in
             if let msg = msg, !msg.isEmpty { ToastCenter.shared.error(msg) }

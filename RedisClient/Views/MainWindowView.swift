@@ -27,11 +27,9 @@ struct MainWindowView: View {
                         TopBar(showConnectionSheet: $showConnectionSheet, appearance: appearance)
                             .environmentObject(appState)
 
-                        if let activeConnection = appState.activeConnection {
-                            DetailPane(connection: activeConnection)
-                                .environmentObject(appState)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        }
+                        DetailPane()
+                            .environmentObject(appState)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
             }
@@ -436,33 +434,64 @@ struct FunctionTabButton: View {
 
 // MARK: - Detail Pane
 
+/// One layer per open connection tab, all kept alive; only the active one is
+/// visible and interactive. Each tab therefore owns its own view tree — its
+/// search field, @State (edit mode, pane widths…) and tab modals survive tab
+/// switches, and nothing is ever rebound from one tab's view model to
+/// another's (rebinding a focused search field to another tab's model is what
+/// wiped tab 1's search text).
 struct DetailPane: View {
     @EnvironmentObject var appState: AppState
-    let connection: RedisConnection
 
     var body: some View {
-        if let activeTab = appState.openConnections.first(where: { $0.id == appState.activeTabId }) {
-            Group {
-                switch activeTab.selectedTab {
-                case .keyBrowser:
-                    KeyBrowserView()
-                        .environmentObject(appState)
-                case .commandExecutor:
-                    CommandExecutorView()
-                        .environmentObject(appState)
-                case .pubSub:
-                    PubSubView()
-                        .environmentObject(appState)
-                case .monitoring:
-                    MonitoringView()
-                        .environmentObject(appState)
-                case .analysis:
-                    AnalysisView()
-                        .environmentObject(appState)
-                }
+        ZStack {
+            ForEach(appState.openConnections) { tab in
+                let isActive = tab.id == appState.activeTabId
+                ConnectionTabContent(selectedTab: tab.selectedTab)
+                    .environmentObject(appState)
+                    .environment(\.connectionTabId, tab.id)
+                    .environment(\.isActiveConnectionTab, isActive)
+                    .modifier(TabModalHost())
+                    .opacity(isActive ? 1 : 0)
+                    .allowsHitTesting(isActive)
+                    // Also turns off keyboard shortcuts in hidden tabs.
+                    .disabled(!isActive)
+                    .accessibilityHidden(!isActive)
+                    .zIndex(isActive ? 1 : 0)
             }
-            .background(Theme.colors.background)
         }
+        .background(Theme.colors.background)
+        .onChange(of: appState.activeTabId) { _ in
+            // Commit + release focus held by the tab being left so keystrokes
+            // can't land in a hidden tab's field/editor.
+            NSApp.keyWindow?.makeFirstResponder(nil)
+        }
+    }
+}
+
+/// The function-tab content (Keys / Console / …) of one connection tab.
+private struct ConnectionTabContent: View {
+    @EnvironmentObject var appState: AppState
+    let selectedTab: AppState.MainTab
+
+    var body: some View {
+        Group {
+            switch selectedTab {
+            case .keyBrowser:
+                KeyBrowserView()
+            case .commandExecutor:
+                CommandExecutorView()
+            case .pubSub:
+                PubSubView()
+            case .monitoring:
+                MonitoringView()
+            case .analysis:
+                AnalysisView()
+            }
+        }
+        .environmentObject(appState)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.colors.background)
     }
 }
 

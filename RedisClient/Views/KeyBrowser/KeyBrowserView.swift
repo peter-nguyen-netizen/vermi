@@ -2,6 +2,7 @@ import SwiftUI
 
 struct KeyBrowserView: View {
     @EnvironmentObject var appState: AppState
+    @Environment(\.connectionTabId) private var tabId
     @State private var showDeleteConfirm = false
     @State private var keyToDelete = ""
     /// List pane width as a fraction of the total: default 30%, clamp 20%–50%
@@ -12,7 +13,7 @@ struct KeyBrowserView: View {
     private let maxFraction: CGFloat = 0.50
 
     private var viewModel: KeyBrowserViewModel {
-        appState.activeKeyBrowserViewModel ?? KeyBrowserViewModel()
+        appState.tab(tabId)?.keyBrowserViewModel ?? KeyBrowserViewModel()
     }
 
     var body: some View {
@@ -55,7 +56,7 @@ struct KeyBrowserView: View {
             }
         }
         .onAppear {
-            if let client = appState.activeClient {
+            if let client = appState.tab(tabId)?.redisClient {
                 viewModel.setClient(client)
                 // Only load on the very first visit — returning to the Keys tab
                 // keeps the existing search/results/selection.
@@ -262,7 +263,7 @@ struct KeyBrowserHeader: View {
         .onAppear {
             if viewModel.focusSearchToken > 0 { searchFocused = true }
         }
-        .sheet(isPresented: $showAddKey) {
+        .tabModal(isPresented: $showAddKey) {
             AddKeySheet().environmentObject(viewModel)
         }
 
@@ -460,16 +461,24 @@ struct BulkActionBar: View {
         .overlay(alignment: .top) {
             Rectangle().fill(Theme.colors.border).frame(height: 0.5)
         }
-        .alert("Delete \(viewModel.selectedKeys.count) keys?", isPresented: $showDeleteConfirm) {
-            Button("Delete", role: .destructive) { Task { await viewModel.bulkDelete() } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This permanently deletes the selected keys. Cannot be undone.")
-        }
-        .alert("Set TTL on \(viewModel.selectedKeys.count) keys", isPresented: $showTTL) {
+        .tabAlert(
+            "Delete \(viewModel.selectedKeys.count) keys?",
+            isPresented: $showDeleteConfirm,
+            message: "This permanently deletes the selected keys. Cannot be undone.",
+            buttons: [
+                .cancel(),
+                .destructive("Delete") { Task { await viewModel.bulkDelete() } },
+            ]
+        )
+        .tabAlert(
+            "Set TTL on \(viewModel.selectedKeys.count) keys",
+            isPresented: $showTTL,
+            buttons: [
+                .cancel(),
+                .normal("Set") { if let s = Int(ttlText), s > 0 { Task { await viewModel.bulkSetTTL(seconds: s) } } },
+            ]
+        ) {
             TextField("Seconds", text: $ttlText)
-            Button("Set") { if let s = Int(ttlText), s > 0 { Task { await viewModel.bulkSetTTL(seconds: s) } } }
-            Button("Cancel", role: .cancel) {}
         }
     }
 }
@@ -479,7 +488,7 @@ struct BulkActionBar: View {
 /// Create a new string key. (Structured types can be created via the Console.)
 struct AddKeySheet: View {
     @EnvironmentObject var viewModel: KeyBrowserViewModel
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.tabModalDismiss) private var dismiss
     @State private var name = ""
     @State private var value = ""
     @State private var ttl = ""
@@ -858,12 +867,15 @@ struct KeyListItem: View {
                 else { Task { await viewModel.deleteKey(key) } }
             }
         }
-        .alert("Delete \(key)?", isPresented: $showDeleteConfirm) {
-            Button("Delete", role: .destructive) { Task { await viewModel.deleteKey(key) } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This permanently removes the key. This cannot be undone.")
-        }
+        .tabAlert(
+            "Delete \(key)?",
+            isPresented: $showDeleteConfirm,
+            message: "This permanently removes the key. This cannot be undone.",
+            buttons: [
+                .cancel(),
+                .destructive("Delete") { Task { await viewModel.deleteKey(key) } },
+            ]
+        )
     }
 
     /// Compact type label for the badge (RedisJSON → "json").
@@ -1009,45 +1021,55 @@ struct KeyDetailPane: View {
             }
         }
         .background(Theme.colors.background)
-        .alert("Delete Key?", isPresented: $showDeleteConfirm) {
-            Button("Delete", role: .destructive) {
-                if let key = viewModel.selectedKey {
-                    Task {
-                        await viewModel.deleteKey(key)
+        .tabAlert(
+            "Delete Key?",
+            isPresented: $showDeleteConfirm,
+            message: "This cannot be undone.",
+            buttons: [
+                .cancel(),
+                .destructive("Delete") {
+                    if let key = viewModel.selectedKey {
+                        Task { await viewModel.deleteKey(key) }
                     }
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This cannot be undone.")
-        }
-        .alert("Rename Key", isPresented: $showRename) {
+                },
+            ]
+        )
+        .tabAlert(
+            "Rename Key",
+            isPresented: $showRename,
+            buttons: [
+                .cancel(),
+                .normal("Rename") {
+                    let trimmed = renameText.trimmingCharacters(in: .whitespaces)
+                    guard let old = viewModel.selectedKey else { return }
+                    guard !trimmed.isEmpty else {
+                        ToastCenter.shared.error("Key name required")
+                        return
+                    }
+                    guard trimmed != old else { return }
+                    Task { await viewModel.renameKey(old, to: trimmed) }
+                },
+            ]
+        ) {
             TextField("New key name", text: $renameText)
-            Button("Rename") {
-                let trimmed = renameText.trimmingCharacters(in: .whitespaces)
-                guard let old = viewModel.selectedKey else { return }
-                guard !trimmed.isEmpty else {
-                    ToastCenter.shared.error("Key name required")
-                    return
-                }
-                guard trimmed != old else { return }
-                Task { await viewModel.renameKey(old, to: trimmed) }
-            }
-            Button("Cancel", role: .cancel) {}
         }
-        .alert("Set TTL (seconds)", isPresented: $showTTL) {
+        .tabAlert(
+            "Set TTL (seconds)",
+            isPresented: $showTTL,
+            message: "Expire the key after N seconds.",
+            buttons: [
+                .cancel(),
+                .normal("Set") {
+                    guard let k = viewModel.selectedKey else { return }
+                    guard let secs = Int(ttlText), secs > 0 else {
+                        ToastCenter.shared.error("Enter a positive whole number of seconds")
+                        return
+                    }
+                    Task { await viewModel.setTTL(k, seconds: secs) }
+                },
+            ]
+        ) {
             TextField("Seconds", text: $ttlText)
-            Button("Set") {
-                guard let k = viewModel.selectedKey else { return }
-                guard let secs = Int(ttlText), secs > 0 else {
-                    ToastCenter.shared.error("Enter a positive whole number of seconds")
-                    return
-                }
-                Task { await viewModel.setTTL(k, seconds: secs) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Expire the key after N seconds.")
         }
     }
 
@@ -1442,12 +1464,15 @@ struct TypedValueViewer: View {
             }.value
             if !Task.isCancelled { editIsJSON = result }
         }
-        .alert("Discard changes?", isPresented: $showCancelConfirm) {
-            Button("Discard", role: .destructive) { isEditing = false }
-            Button("Keep Editing", role: .cancel) {}
-        } message: {
-            Text("Your edits to this value have not been saved.")
-        }
+        .tabAlert(
+            "Discard changes?",
+            isPresented: $showCancelConfirm,
+            message: "Your edits to this value have not been saved.",
+            buttons: [
+                .cancel("Keep Editing"),
+                .destructive("Discard") { isEditing = false },
+            ]
+        )
     }
 
 }

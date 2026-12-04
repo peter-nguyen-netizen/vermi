@@ -4,9 +4,10 @@ import SwiftUI
 /// (which observes it via @ObservedObject) survives tab switches.
 struct AnalysisView: View {
     @EnvironmentObject var appState: AppState
+    @Environment(\.connectionTabId) private var tabId
 
     var body: some View {
-        if let vm = appState.activeAnalysisViewModel {
+        if let vm = appState.tab(tabId)?.analysisViewModel {
             AnalysisContent(viewModel: vm)
                 .environmentObject(appState)
         }
@@ -15,6 +16,7 @@ struct AnalysisView: View {
 
 struct AnalysisContent: View {
     @EnvironmentObject var appState: AppState
+    @Environment(\.connectionTabId) private var tabId
     @ObservedObject var viewModel: AnalysisViewModel
     @AppStorage("analysisSampleSize") private var sampleLimit = 1000
 
@@ -102,7 +104,7 @@ struct AnalysisContent: View {
             }
         }
         .background(Theme.colors.background)
-        .onAppear { if let c = appState.activeClient { viewModel.setClient(c) } }
+        .onAppear { if let c = appState.tab(tabId)?.redisClient { viewModel.setClient(c) } }
     }
 
     @ViewBuilder
@@ -156,8 +158,8 @@ struct AnalysisContent: View {
 
     /// Jump to the Keys tab and load this key's details.
     private func openKey(_ key: String) {
-        appState.setMainTab(.keyBrowser)
-        if let kvm = appState.activeKeyBrowserViewModel {
+        appState.setMainTab(.keyBrowser, for: tabId)
+        if let kvm = appState.tab(tabId)?.keyBrowserViewModel {
             Task { await kvm.loadKeyDetails(key) }
         }
     }

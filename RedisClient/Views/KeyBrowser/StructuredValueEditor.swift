@@ -63,19 +63,25 @@ struct StructuredValueEditor: View {
         }
         .animation(.easeInOut(duration: 0.15), value: selectedID)
         .onChange(of: typedValue) { _ in selectedID = nil }
-        .alert(addLabel, isPresented: $showAdd) {
+        .tabAlert(
+            addLabel,
+            isPresented: $showAdd,
+            buttons: [
+                .cancel(),
+                .normal("Add") { commitAdd() },
+            ]
+        ) {
             addFields
-            Button("Add") { commitAdd() }
-            Button("Cancel", role: .cancel) {}
         }
-        .alert("Delete \(deleteLabel)?", isPresented: $showDeleteConfirm) {
-            Button("Delete", role: .destructive) {
-                if let action = pendingDelete { action() }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This removes the element from the key. This cannot be undone.")
-        }
+        .tabAlert(
+            "Delete \(deleteLabel)?",
+            isPresented: $showDeleteConfirm,
+            message: "This removes the element from the key. This cannot be undone.",
+            buttons: [
+                .cancel(),
+                .destructive("Delete") { pendingDelete?() },
+            ]
+        )
     }
 
     // MARK: Header

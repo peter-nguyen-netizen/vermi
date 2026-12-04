@@ -67,6 +67,14 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// The open tab with this id. Feature views resolve their own tab through
+    /// `\.connectionTabId` with this — not via the `active*` accessors, which
+    /// follow whichever tab is on screen (used by menu commands).
+    func tab(_ id: UUID?) -> ConnectionTab? {
+        guard let id = id else { return nil }
+        return openConnections.first(where: { $0.id == id })
+    }
+
     var activeConnection: RedisConnection? {
         guard let tabId = activeTabId else { return nil }
         return openConnections.first(where: { $0.id == tabId })?.connection
@@ -289,7 +297,11 @@ final class AppState: ObservableObject {
     }
 
     func setMainTab(_ mainTab: MainTab) {
-        guard let tabId = activeTabId,
+        setMainTab(mainTab, for: activeTabId)
+    }
+
+    func setMainTab(_ mainTab: MainTab, for tabId: UUID?) {
+        guard let tabId = tabId,
               let index = openConnections.firstIndex(where: { $0.id == tabId }) else {
             return
         }
