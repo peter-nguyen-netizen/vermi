@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct MainWindowView: View {
     @StateObject private var appState = AppState()
@@ -26,11 +27,9 @@ struct MainWindowView: View {
                         TopBar(showConnectionSheet: $showConnectionSheet, appearance: appearance)
                             .environmentObject(appState)
 
-                        if let activeConnection = appState.activeConnection {
-                            DetailPane(connection: activeConnection)
-                                .environmentObject(appState)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        }
+                        DetailPane()
+                            .environmentObject(appState)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
             }
@@ -103,6 +102,9 @@ struct TopBar: View {
     @EnvironmentObject var appState: AppState
     @Binding var showConnectionSheet: Bool
     @Binding var appearance: AppearanceMode
+    /// Tab currently being dragged in the tab strip (nil when idle).
+    @State private var draggingTabId: UUID?
+    @Environment(\.colorScheme) private var colorScheme
 
     private var activeTab: AppState.ConnectionTab? {
         appState.openConnections.first(where: { $0.id == appState.activeTabId })
@@ -117,13 +119,44 @@ struct TopBar: View {
                     .padding(.leading, 10)
                     .padding(.trailing, 8)
 
+                // Own hosting view so dragging a chip reorders tabs instead of
+                // moving the window (see NonWindowDraggable).
+                NonWindowDraggable {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: Theme.spacing.sm) {
                         ForEach(appState.openConnections) { tab in
-                            ConnectionTabChip(tab: tab, isActive: tab.id == appState.activeTabId)
-                                .environmentObject(appState)
+                            ConnectionTabChip(
+                                tab: tab,
+                                isActive: tab.id == appState.activeTabId,
+                                isDragging: tab.id == draggingTabId
+                            )
+                            .environmentObject(appState)
+                            .onDrag {
+                                draggingTabId = tab.id
+                                return NSItemProvider(object: tab.id.uuidString as NSString)
+                            }
+                            .onDrop(of: [.plainText], delegate: TabReorderDropDelegate(
+                                targetId: tab.id,
+                                appState: appState,
+                                draggingTabId: $draggingTabId
+                            ))
                         }
                     }
+                    // Drops on the gaps between chips still end the drag.
+                    .onDrop(of: [.plainText], delegate: TabReorderDropDelegate(
+                        targetId: nil,
+                        appState: appState,
+                        draggingTabId: $draggingTabId
+                    ))
+                    // A drag cancelled outside the window fires no drop callback;
+                    // clear the stale state on the next plain hover (no button held).
+                    .onContinuousHover { _ in
+                        if draggingTabId != nil, NSEvent.pressedMouseButtons == 0 {
+                            draggingTabId = nil
+                        }
+                    }
+                }
+                .environment(\.colorScheme, colorScheme)
                 }
 
                 Menu {
@@ -155,7 +188,7 @@ struct TopBar: View {
                     }
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
                         .foregroundColor(Theme.colors.primary)
                         .frame(width: 30, height: 30)
                         .background(Theme.colors.surface)
@@ -179,7 +212,7 @@ struct TopBar: View {
                             .truncationMode(.middle)
                         if let ms = tab.latencyMs {
                             Text("\(ms)ms")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
                                 .foregroundColor(latencyColor(ms))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
@@ -234,16 +267,12 @@ struct ConnectionTabChip: View {
     @EnvironmentObject var appState: AppState
     let tab: AppState.ConnectionTab
     let isActive: Bool
+    var isDragging: Bool = false
     @State private var isHovering = false
 
-    private var tabDisplayName: String {
-        let sameConnection = appState.openConnections.filter { $0.connection.id == tab.connection.id }
-        guard sameConnection.count > 1,
-              let idx = sameConnection.firstIndex(where: { $0.id == tab.id }) else {
-            return tab.connection.name
-        }
-        return "\(tab.connection.name) (\(idx + 1))"
-    }
+    private var tabDisplayName: String { appState.displayName(for: tab) }
+
+    private var tabIndex: Int? { appState.openConnections.firstIndex(where: { $0.id == tab.id }) }
 
     var body: some View {
         HStack(spacing: Theme.spacing.md) {
@@ -252,7 +281,7 @@ struct ConnectionTabChip: View {
                 .frame(width: 8, height: 8)
 
             Text(tabDisplayName)
-                .font(.system(size: 13, weight: isActive ? .bold : .semibold, design: .rounded))
+                .font(.system(size: 13, weight: isActive ? .semibold : .medium, design: .rounded))
                 .foregroundColor(isActive ? Theme.colors.text : Theme.colors.textSecondary)
                 .lineLimit(1)
 
@@ -260,7 +289,7 @@ struct ConnectionTabChip: View {
                 Task { await appState.closeConnectionTab(tab.id) }
             }) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.textTertiary)
                     .frame(width: 16, height: 16)
                     .background(isHovering ? Theme.colors.surfaceActive : Color.clear)
@@ -276,10 +305,52 @@ struct ConnectionTabChip: View {
                 .fill(isActive ? Theme.colors.surface : (isHovering ? Theme.colors.muted : Color.clear))
         )
         .if(isActive) { $0.softShadowSmall() }
+        .opacity(isDragging ? 0.45 : 1)
         .contentShape(Rectangle())
         .onTapGesture { appState.setActiveTab(tab.id) }
         .onHover { isHovering = $0 }
         .handCursor()
+        .contextMenu {
+            Button("Move Tab Left") {
+                withAnimation(.easeInOut(duration: 0.18)) { appState.moveTab(tab.id, by: -1) }
+            }
+            .disabled(tabIndex == 0)
+            Button("Move Tab Right") {
+                withAnimation(.easeInOut(duration: 0.18)) { appState.moveTab(tab.id, by: 1) }
+            }
+            .disabled(tabIndex == appState.openConnections.count - 1)
+            Divider()
+            Button("Close Tab") {
+                Task { await appState.closeConnectionTab(tab.id) }
+            }
+        }
+    }
+}
+
+// MARK: - Tab drag-to-reorder
+
+/// Live, Chrome-style reordering: tabs shift as soon as the dragged chip
+/// enters another chip, not only on drop.
+struct TabReorderDropDelegate: DropDelegate {
+    /// Chip this delegate sits on; nil for the strip container.
+    let targetId: UUID?
+    let appState: AppState
+    @Binding var draggingTabId: UUID?
+
+    func validateDrop(info: DropInfo) -> Bool { draggingTabId != nil }
+
+    func dropEntered(info: DropInfo) {
+        guard let dragging = draggingTabId, let target = targetId, dragging != target else { return }
+        withAnimation(.easeInOut(duration: 0.18)) {
+            appState.moveTab(dragging, to: target)
+        }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        draggingTabId = nil
+        return true
     }
 }
 
@@ -344,7 +415,7 @@ struct FunctionTabButton: View {
                 Image(systemName: icon)
                     .font(.system(size: 12, design: .rounded))
                 Text(title)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
@@ -363,33 +434,64 @@ struct FunctionTabButton: View {
 
 // MARK: - Detail Pane
 
+/// One layer per open connection tab, all kept alive; only the active one is
+/// visible and interactive. Each tab therefore owns its own view tree — its
+/// search field, @State (edit mode, pane widths…) and tab modals survive tab
+/// switches, and nothing is ever rebound from one tab's view model to
+/// another's (rebinding a focused search field to another tab's model is what
+/// wiped tab 1's search text).
 struct DetailPane: View {
     @EnvironmentObject var appState: AppState
-    let connection: RedisConnection
 
     var body: some View {
-        if let activeTab = appState.openConnections.first(where: { $0.id == appState.activeTabId }) {
-            Group {
-                switch activeTab.selectedTab {
-                case .keyBrowser:
-                    KeyBrowserView()
-                        .environmentObject(appState)
-                case .commandExecutor:
-                    CommandExecutorView()
-                        .environmentObject(appState)
-                case .pubSub:
-                    PubSubView()
-                        .environmentObject(appState)
-                case .monitoring:
-                    MonitoringView()
-                        .environmentObject(appState)
-                case .analysis:
-                    AnalysisView()
-                        .environmentObject(appState)
-                }
+        ZStack {
+            ForEach(appState.openConnections) { tab in
+                let isActive = tab.id == appState.activeTabId
+                ConnectionTabContent(selectedTab: tab.selectedTab)
+                    .environmentObject(appState)
+                    .environment(\.connectionTabId, tab.id)
+                    .environment(\.isActiveConnectionTab, isActive)
+                    .modifier(TabModalHost())
+                    .opacity(isActive ? 1 : 0)
+                    .allowsHitTesting(isActive)
+                    // Also turns off keyboard shortcuts in hidden tabs.
+                    .disabled(!isActive)
+                    .accessibilityHidden(!isActive)
+                    .zIndex(isActive ? 1 : 0)
             }
-            .background(Theme.colors.background)
         }
+        .background(Theme.colors.background)
+        .onChange(of: appState.activeTabId) { _ in
+            // Commit + release focus held by the tab being left so keystrokes
+            // can't land in a hidden tab's field/editor.
+            NSApp.keyWindow?.makeFirstResponder(nil)
+        }
+    }
+}
+
+/// The function-tab content (Keys / Console / …) of one connection tab.
+private struct ConnectionTabContent: View {
+    @EnvironmentObject var appState: AppState
+    let selectedTab: AppState.MainTab
+
+    var body: some View {
+        Group {
+            switch selectedTab {
+            case .keyBrowser:
+                KeyBrowserView()
+            case .commandExecutor:
+                CommandExecutorView()
+            case .pubSub:
+                PubSubView()
+            case .monitoring:
+                MonitoringView()
+            case .analysis:
+                AnalysisView()
+            }
+        }
+        .environmentObject(appState)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.colors.background)
     }
 }
 
@@ -430,7 +532,7 @@ struct TrafficDot: View {
                     .frame(width: 13, height: 13)
                 if isHovering {
                     Image(systemName: hoverIcon)
-                        .font(.system(size: 7, weight: .bold))
+                        .font(.system(size: 7, weight: .semibold))
                         .foregroundColor(.black.opacity(0.5))
                 }
             }

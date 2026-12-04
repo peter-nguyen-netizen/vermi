@@ -56,7 +56,7 @@ struct SettingsView: View {
                     Text("Large").tag(1.15)
                     Text("Larger").tag(1.3)
                 }
-                Text("Scales the value viewer and console output text.")
+                Text("Scales the value viewer and console output text")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -74,7 +74,7 @@ struct SettingsView: View {
 
             Section("Safety") {
                 Toggle("Confirm before deleting keys", isOn: $confirmDeletes)
-                Text("When off, deletes happen immediately without a prompt.")
+                Text("When off, deletes happen immediately without a prompt")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }

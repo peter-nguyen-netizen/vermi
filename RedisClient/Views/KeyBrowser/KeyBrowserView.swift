@@ -2,6 +2,7 @@ import SwiftUI
 
 struct KeyBrowserView: View {
     @EnvironmentObject var appState: AppState
+    @Environment(\.connectionTabId) private var tabId
     @State private var showDeleteConfirm = false
     @State private var keyToDelete = ""
     /// List pane width as a fraction of the total: default 30%, clamp 20%–50%
@@ -12,7 +13,7 @@ struct KeyBrowserView: View {
     private let maxFraction: CGFloat = 0.50
 
     private var viewModel: KeyBrowserViewModel {
-        appState.activeKeyBrowserViewModel ?? KeyBrowserViewModel()
+        appState.tab(tabId)?.keyBrowserViewModel ?? KeyBrowserViewModel()
     }
 
     var body: some View {
@@ -55,7 +56,7 @@ struct KeyBrowserView: View {
             }
         }
         .onAppear {
-            if let client = appState.activeClient {
+            if let client = appState.tab(tabId)?.redisClient {
                 viewModel.setClient(client)
                 // Only load on the very first visit — returning to the Keys tab
                 // keeps the existing search/results/selection.
@@ -135,7 +136,7 @@ struct KeyBrowserHeader: View {
                                 .truncationMode(.middle)
                             Button(action: { viewModel.removeSavedPattern(pattern) }) {
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 7, weight: .bold))
+                                    .font(.system(size: 7, weight: .semibold))
                             }
                             .buttonStyle(.plain).handCursor()
                             .help("Remove saved pattern")
@@ -262,7 +263,7 @@ struct KeyBrowserHeader: View {
         .onAppear {
             if viewModel.focusSearchToken > 0 { searchFocused = true }
         }
-        .sheet(isPresented: $showAddKey) {
+        .tabModal(isPresented: $showAddKey) {
             AddKeySheet().environmentObject(viewModel)
         }
 
@@ -403,7 +404,7 @@ struct KeyListPane: View {
                 HStack(spacing: Theme.spacing.sm) {
                     ProgressView()
                         .scaleEffect(0.6)
-                    Text("Loading...")
+                    Text("Loading…")
                         .font(.system(size: 12, design: .rounded))
                         .foregroundColor(Theme.colors.textTertiary)
                 }
@@ -460,16 +461,24 @@ struct BulkActionBar: View {
         .overlay(alignment: .top) {
             Rectangle().fill(Theme.colors.border).frame(height: 0.5)
         }
-        .alert("Delete \(viewModel.selectedKeys.count) keys?", isPresented: $showDeleteConfirm) {
-            Button("Delete", role: .destructive) { Task { await viewModel.bulkDelete() } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This permanently deletes the selected keys. Cannot be undone.")
-        }
-        .alert("Set TTL on \(viewModel.selectedKeys.count) keys", isPresented: $showTTL) {
+        .tabAlert(
+            "Delete \(viewModel.selectedKeys.count) keys?",
+            isPresented: $showDeleteConfirm,
+            message: "This permanently deletes the selected keys. Cannot be undone.",
+            buttons: [
+                .cancel(),
+                .destructive("Delete") { Task { await viewModel.bulkDelete() } },
+            ]
+        )
+        .tabAlert(
+            "Set TTL on \(viewModel.selectedKeys.count) keys",
+            isPresented: $showTTL,
+            buttons: [
+                .cancel(),
+                .normal("Set") { if let s = Int(ttlText), s > 0 { Task { await viewModel.bulkSetTTL(seconds: s) } } },
+            ]
+        ) {
             TextField("Seconds", text: $ttlText)
-            Button("Set") { if let s = Int(ttlText), s > 0 { Task { await viewModel.bulkSetTTL(seconds: s) } } }
-            Button("Cancel", role: .cancel) {}
         }
     }
 }
@@ -479,7 +488,7 @@ struct BulkActionBar: View {
 /// Create a new string key. (Structured types can be created via the Console.)
 struct AddKeySheet: View {
     @EnvironmentObject var viewModel: KeyBrowserViewModel
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.tabModalDismiss) private var dismiss
     @State private var name = ""
     @State private var value = ""
     @State private var ttl = ""
@@ -487,7 +496,7 @@ struct AddKeySheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("New Key")
+                Text("New key")
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                 Spacer()
                 Button(action: { dismiss() }) {
@@ -512,7 +521,7 @@ struct AddKeySheet: View {
                     TextField("none", text: $ttl).inputField().onSubmit(create)
                 }
                 if ttlInvalid {
-                    Text("TTL must be a whole number of seconds.")
+                    Text("TTL must be a whole number of seconds")
                         .font(.system(size: 11, design: .rounded))
                         .foregroundColor(Theme.colors.error)
                 }
@@ -653,7 +662,7 @@ struct KeyTreeRow: View {
                 // Indent + disclosure
                 if node.isFolder {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.system(size: 9, weight: .semibold))
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                         .foregroundColor(isSelected ? .white : Theme.colors.textTertiary)
                         .frame(width: 12)
@@ -781,12 +790,7 @@ struct KeyListItem: View {
     private var sizeLoaded: Bool { viewModel.keySizes[key] != nil }
 
     private var sizeText: String {
-        let bytes = viewModel.keySizes[key] ?? 0
-        let mb = Double(bytes) / (1024 * 1024)
-        if mb >= 1 { return String(format: "%.1f MB", mb) }
-        let kb = Double(bytes) / 1024
-        if kb >= 1 { return String(format: "%.0f KB", kb) }
-        return "\(bytes) B"
+        ByteFormat.string(viewModel.keySizes[key] ?? 0)
     }
 
     var body: some View {
@@ -821,11 +825,11 @@ struct KeyListItem: View {
             // once the background loader resolves the real size.
             Text(sizeText)
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundColor(isSelected ? .white : Theme.colors.textSecondary)
+                .foregroundColor(isSelected ? Theme.colors.primary : Theme.colors.textSecondary)
                 .opacity(sizeLoaded ? 1 : 0.4)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(isSelected ? Color.white.opacity(0.2) : Theme.colors.muted)
+                .background(isSelected ? Theme.colors.primary.opacity(0.12) : Theme.colors.muted)
                 .cornerRadius(8)
         }
         .padding(.horizontal, Theme.spacing.md)
@@ -858,12 +862,15 @@ struct KeyListItem: View {
                 else { Task { await viewModel.deleteKey(key) } }
             }
         }
-        .alert("Delete \(key)?", isPresented: $showDeleteConfirm) {
-            Button("Delete", role: .destructive) { Task { await viewModel.deleteKey(key) } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This permanently removes the key. This cannot be undone.")
-        }
+        .tabAlert(
+            "Delete \(key)?",
+            isPresented: $showDeleteConfirm,
+            message: "This permanently removes the key. This cannot be undone.",
+            buttons: [
+                .cancel(),
+                .destructive("Delete") { Task { await viewModel.deleteKey(key) } },
+            ]
+        )
     }
 
     /// Compact type label for the badge (RedisJSON → "json").
@@ -1009,45 +1016,55 @@ struct KeyDetailPane: View {
             }
         }
         .background(Theme.colors.background)
-        .alert("Delete Key?", isPresented: $showDeleteConfirm) {
-            Button("Delete", role: .destructive) {
-                if let key = viewModel.selectedKey {
-                    Task {
-                        await viewModel.deleteKey(key)
+        .tabAlert(
+            "Delete key?",
+            isPresented: $showDeleteConfirm,
+            message: "This can’t be undone",
+            buttons: [
+                .cancel(),
+                .destructive("Delete") {
+                    if let key = viewModel.selectedKey {
+                        Task { await viewModel.deleteKey(key) }
                     }
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This cannot be undone.")
-        }
-        .alert("Rename Key", isPresented: $showRename) {
+                },
+            ]
+        )
+        .tabAlert(
+            "Rename key",
+            isPresented: $showRename,
+            buttons: [
+                .cancel(),
+                .normal("Rename") {
+                    let trimmed = renameText.trimmingCharacters(in: .whitespaces)
+                    guard let old = viewModel.selectedKey else { return }
+                    guard !trimmed.isEmpty else {
+                        ToastCenter.shared.error("Key name required")
+                        return
+                    }
+                    guard trimmed != old else { return }
+                    Task { await viewModel.renameKey(old, to: trimmed) }
+                },
+            ]
+        ) {
             TextField("New key name", text: $renameText)
-            Button("Rename") {
-                let trimmed = renameText.trimmingCharacters(in: .whitespaces)
-                guard let old = viewModel.selectedKey else { return }
-                guard !trimmed.isEmpty else {
-                    ToastCenter.shared.error("Key name required")
-                    return
-                }
-                guard trimmed != old else { return }
-                Task { await viewModel.renameKey(old, to: trimmed) }
-            }
-            Button("Cancel", role: .cancel) {}
         }
-        .alert("Set TTL (seconds)", isPresented: $showTTL) {
+        .tabAlert(
+            "Set TTL (seconds)",
+            isPresented: $showTTL,
+            message: "The key expires after this many seconds",
+            buttons: [
+                .cancel(),
+                .normal("Set") {
+                    guard let k = viewModel.selectedKey else { return }
+                    guard let secs = Int(ttlText), secs > 0 else {
+                        ToastCenter.shared.error("Enter a positive whole number of seconds")
+                        return
+                    }
+                    Task { await viewModel.setTTL(k, seconds: secs) }
+                },
+            ]
+        ) {
             TextField("Seconds", text: $ttlText)
-            Button("Set") {
-                guard let k = viewModel.selectedKey else { return }
-                guard let secs = Int(ttlText), secs > 0 else {
-                    ToastCenter.shared.error("Enter a positive whole number of seconds")
-                    return
-                }
-                Task { await viewModel.setTTL(k, seconds: secs) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Expire the key after N seconds.")
         }
     }
 
@@ -1073,18 +1090,7 @@ struct KeyDetailPane: View {
     }
 
     private func formatBytes(_ size: Int) -> String {
-        if size == 0 { return "0 B" }
-        let units = ["B", "KB", "MB", "GB"]
-        let bytes = Double(size)
-        var unitIndex = 0
-        var value = bytes
-
-        while value >= 1024 && unitIndex < units.count - 1 {
-            value /= 1024
-            unitIndex += 1
-        }
-
-        return String(format: "%.1f %@", value, units[unitIndex])
+        ByteFormat.string(size)
     }
 
     private func formatTTL(_ ttl: Int) -> String {
@@ -1251,7 +1257,6 @@ struct TypedValueViewer: View {
                 Text("Value")
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.textTertiary)
-                    .textCase(.uppercase)
 
                 // Find in value — read-only JSON view and the string editor
                 // (both highlight + scroll to match). Hidden for the structured
@@ -1442,12 +1447,15 @@ struct TypedValueViewer: View {
             }.value
             if !Task.isCancelled { editIsJSON = result }
         }
-        .alert("Discard changes?", isPresented: $showCancelConfirm) {
-            Button("Discard", role: .destructive) { isEditing = false }
-            Button("Keep Editing", role: .cancel) {}
-        } message: {
-            Text("Your edits to this value have not been saved.")
-        }
+        .tabAlert(
+            "Discard changes?",
+            isPresented: $showCancelConfirm,
+            message: "Your edits to this value haven’t been saved",
+            buttons: [
+                .cancel("Keep Editing"),
+                .destructive("Discard") { isEditing = false },
+            ]
+        )
     }
 
 }
@@ -1469,11 +1477,7 @@ struct LargeValuePrompt: View {
     let bytes: Int
     let onLoad: () -> Void
 
-    private var sizeText: String {
-        let mb = Double(bytes) / (1024 * 1024)
-        if mb >= 1 { return String(format: "%.1f MB", mb) }
-        return String(format: "%.0f KB", Double(bytes) / 1024)
-    }
+    private var sizeText: String { ByteFormat.string(bytes) }
 
     var body: some View {
         VStack(spacing: Theme.spacing.lg) {
@@ -1484,7 +1488,7 @@ struct LargeValuePrompt: View {
                 Text("Large value — \(sizeText)")
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.text)
-                Text("Not loaded automatically to keep the app responsive.")
+                Text("Not loaded automatically, to keep the app responsive")
                     .font(.system(size: 12, design: .rounded))
                     .foregroundColor(Theme.colors.textTertiary)
                     .multilineTextAlignment(.center)
@@ -1517,12 +1521,10 @@ struct MetadataBadge: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .foregroundColor(Theme.colors.textTertiary)
-                .textCase(.uppercase)
-                .tracking(0.6)
             Text(value)
-                .font(.system(size: 14, weight: .heavy, design: .monospaced))
+                .font(.system(size: 14, weight: .semibold, design: .monospaced))
                 .foregroundColor(valueColor)
         }
         .padding(.horizontal, 14)

@@ -34,7 +34,7 @@ struct ConnectionCard: View {
                         .lineLimit(1)
 
                     if connection.connectionType != .single {
-                        Text(connection.connectionType.rawValue.uppercased())
+                        Text(connection.connectionType.rawValue)
                             .font(.system(size: 9, weight: .semibold, design: .rounded))
                             .padding(.horizontal, 3)
                             .padding(.vertical, 1)

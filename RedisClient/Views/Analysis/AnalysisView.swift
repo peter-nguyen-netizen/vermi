@@ -4,9 +4,10 @@ import SwiftUI
 /// (which observes it via @ObservedObject) survives tab switches.
 struct AnalysisView: View {
     @EnvironmentObject var appState: AppState
+    @Environment(\.connectionTabId) private var tabId
 
     var body: some View {
-        if let vm = appState.activeAnalysisViewModel {
+        if let vm = appState.tab(tabId)?.analysisViewModel {
             AnalysisContent(viewModel: vm)
                 .environmentObject(appState)
         }
@@ -15,6 +16,7 @@ struct AnalysisView: View {
 
 struct AnalysisContent: View {
     @EnvironmentObject var appState: AppState
+    @Environment(\.connectionTabId) private var tabId
     @ObservedObject var viewModel: AnalysisViewModel
     @AppStorage("analysisSampleSize") private var sampleLimit = 1000
 
@@ -22,10 +24,9 @@ struct AnalysisContent: View {
         VStack(spacing: 0) {
             // Header
             HStack(spacing: Theme.spacing.lg) {
-                Text("Memory Analysis")
+                Text("Memory analysis")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.textSecondary)
-                    .textCase(.uppercase)
 
                 Picker("", selection: $sampleLimit) {
                     Text("Sample 500").tag(500)
@@ -93,8 +94,8 @@ struct AnalysisContent: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.spacing.xxl) {
-                        breakdown("By Type", viewModel.byType)
-                        breakdown("By Namespace", viewModel.byNamespace)
+                        breakdown("By type", viewModel.byType)
+                        breakdown("By namespace", viewModel.byNamespace)
                         topKeysSection
                     }
                     .padding(Theme.spacing.xl)
@@ -102,7 +103,7 @@ struct AnalysisContent: View {
             }
         }
         .background(Theme.colors.background)
-        .onAppear { if let c = appState.activeClient { viewModel.setClient(c) } }
+        .onAppear { if let c = appState.tab(tabId)?.redisClient { viewModel.setClient(c) } }
     }
 
     @ViewBuilder
@@ -110,7 +111,7 @@ struct AnalysisContent: View {
         VStack(alignment: .leading, spacing: Theme.spacing.md) {
             Text(title)
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundColor(Theme.colors.textSecondary).textCase(.uppercase)
+                .foregroundColor(Theme.colors.textSecondary)
             let maxSize = groups.first?.totalSize ?? 1
             VStack(spacing: 2) {
                 ForEach(groups.prefix(8)) { g in
@@ -139,9 +140,9 @@ struct AnalysisContent: View {
 
     private var topKeysSection: some View {
         VStack(alignment: .leading, spacing: Theme.spacing.md) {
-            Text("Biggest Keys")
+            Text("Biggest keys")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundColor(Theme.colors.textSecondary).textCase(.uppercase)
+                .foregroundColor(Theme.colors.textSecondary)
             VStack(spacing: 0) {
                 ForEach(Array(viewModel.topKeys.enumerated()), id: \.element.id) { i, s in
                     TopKeyRow(stat: s, even: i.isMultiple(of: 2),
@@ -156,18 +157,14 @@ struct AnalysisContent: View {
 
     /// Jump to the Keys tab and load this key's details.
     private func openKey(_ key: String) {
-        appState.setMainTab(.keyBrowser)
-        if let kvm = appState.activeKeyBrowserViewModel {
+        appState.setMainTab(.keyBrowser, for: tabId)
+        if let kvm = appState.tab(tabId)?.keyBrowserViewModel {
             Task { await kvm.loadKeyDetails(key) }
         }
     }
 
     private func formatBytes(_ size: Int) -> String {
-        let mb = Double(size) / (1024 * 1024)
-        if mb >= 1 { return String(format: "%.1f MB", mb) }
-        let kb = Double(size) / 1024
-        if kb >= 1 { return String(format: "%.0f KB", kb) }
-        return "\(size) B"
+        ByteFormat.string(size)
     }
 }
 

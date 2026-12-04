@@ -2,11 +2,12 @@ import SwiftUI
 
 struct PubSubView: View {
     @EnvironmentObject var appState: AppState
+    @Environment(\.connectionTabId) private var tabId
     @State private var leftWidth: CGFloat = 280
 
     // Per-tab view model so subscriptions/messages survive tab switches.
     private var viewModel: PubSubViewModel {
-        appState.activePubSubViewModel ?? PubSubViewModel()
+        appState.tab(tabId)?.pubSubViewModel ?? PubSubViewModel()
     }
 
     var body: some View {
@@ -85,7 +86,6 @@ struct PubSubSubscriberPane: View {
                 Text("Subscribe")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.textSecondary)
-                    .textCase(.uppercase)
                 Spacer()
             }
             .padding(.horizontal, Theme.spacing.lg)
@@ -156,7 +156,7 @@ struct PubSubSubscriberPane: View {
 
                 Button(action: subscribe) {
                     Image(systemName: "plus")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundColor(.white)
                         .frame(width: Theme.sizes.buttonHeight, height: Theme.sizes.buttonHeight)
                         .background(Theme.colors.primary)
@@ -191,7 +191,6 @@ struct PubSubPublisherPane: View {
                 Text("Publish")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundColor(Theme.colors.textSecondary)
-                    .textCase(.uppercase)
                 Spacer()
             }
             .padding(.horizontal, Theme.spacing.lg)

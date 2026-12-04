@@ -12,9 +12,11 @@ struct EmptyStateView: View {
             GradientBackground()
             GridBackground()
 
-            // Appearance toggle, top-right
+            // Window controls top-left (native ones are hidden), appearance
+            // toggle top-right.
             VStack {
                 HStack {
+                    TrafficLightButtons()
                     Spacer()
                     AppearanceToggle(mode: $appearance)
                 }
@@ -37,7 +39,7 @@ struct EmptyStateView: View {
 
                         VStack(spacing: Theme.spacing.sm) {
                             Text("Vermi")
-                                .font(.system(size: 28, weight: .bold, design: .rounded))
+                                .font(.system(size: 28, weight: .semibold, design: .rounded))
                                 .foregroundColor(Theme.colors.text)
                             Text("Connect to a Redis server or cluster to get started")
                                 .font(.system(size: 15, design: .rounded))
@@ -76,10 +78,9 @@ struct EmptyStateView: View {
                         )
                     } else {
                         VStack(alignment: .leading, spacing: Theme.spacing.lg) {
-                            Text("Saved Connections")
+                            Text("Saved connections")
                                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                                 .foregroundColor(Theme.colors.textSecondary)
-                                .textCase(.uppercase)
                                 .frame(maxWidth: .infinity, alignment: .leading)
 
                             LazyVGrid(
@@ -161,7 +162,7 @@ struct ConnectionDetailsView: View {
                         Text(editing == nil ? "New Connection" : "Edit Connection")
                             .font(.system(size: 17, weight: .semibold, design: .rounded))
                             .foregroundColor(Theme.colors.text)
-                        Text("Connect to a Redis server or cluster.")
+                        Text("Connect to a Redis server or cluster")
                             .font(.system(size: 14, design: .rounded))
                             .foregroundColor(Theme.colors.textSecondary)
                     }
@@ -445,7 +446,7 @@ struct ConnectionDetailsView: View {
             defer { Task { try? await client.disconnect() } }
             let pong = try await client.ping()
             testSucceeded = true
-            testMessage = "✓ Connected successfully! PING returned: \(pong)"
+            testMessage = "Connected · PING returned \(pong)"
             ToastCenter.shared.success("Connection test succeeded (PING → \(pong))")
         } catch {
             testSucceeded = false

@@ -2,10 +2,11 @@ import SwiftUI
 
 struct CommandExecutorView: View {
     @EnvironmentObject var appState: AppState
+    @Environment(\.connectionTabId) private var tabId
 
     // Per-tab view model so command input / history / result survive tab switches.
     private var viewModel: CommandExecutorViewModel {
-        appState.activeCommandExecutorViewModel ?? CommandExecutorViewModel()
+        appState.tab(tabId)?.commandExecutorViewModel ?? CommandExecutorViewModel()
     }
 
     var body: some View {
@@ -281,7 +282,7 @@ struct CommandInputPane: View {
                     HStack(spacing: 4) {
                         ForEach(Array(syntaxTokens.enumerated()), id: \.offset) { i, tok in
                             Text(tok)
-                                .font(.system(size: 12, weight: i == tokenIndex ? .bold : .regular, design: .monospaced))
+                                .font(.system(size: 12, weight: i == tokenIndex ? .semibold : .regular, design: .monospaced))
                                 .foregroundColor(i == tokenIndex ? Theme.colors.primary : Theme.colors.text)
                         }
                     }
@@ -499,11 +500,14 @@ struct CommandResultPane: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.colors.codeBackground)
         }
-        .alert("Clear command history?", isPresented: $showClearHistoryConfirm) {
-            Button("Clear", role: .destructive) { viewModel.clearHistory() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This clears the saved command history. Favorites are not affected.")
-        }
+        .tabAlert(
+            "Clear command history?",
+            isPresented: $showClearHistoryConfirm,
+            message: "This clears the saved command history. Favorites are not affected.",
+            buttons: [
+                .cancel(),
+                .destructive("Clear") { viewModel.clearHistory() },
+            ]
+        )
     }
 }

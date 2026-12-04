@@ -66,13 +66,13 @@ final class MonitoringTabIsolationTests: XCTestCase {
         appState.activeTabId = tabA.id
         await appState.activeMonitoringViewModel?.fetchMetrics()
         XCTAssertEqual(appState.activeMonitoringViewModel?.connectedClients, "3")
-        XCTAssertEqual(appState.activeMonitoringViewModel?.usedMemory, "1.00 MB")
+        XCTAssertEqual(appState.activeMonitoringViewModel?.usedMemory, "1.0 MB")
         XCTAssertEqual(appState.activeMonitoringViewModel?.uptime, "2m")
 
         appState.activeTabId = tabB.id
         await appState.activeMonitoringViewModel?.fetchMetrics()
         XCTAssertEqual(appState.activeMonitoringViewModel?.connectedClients, "9")
-        XCTAssertEqual(appState.activeMonitoringViewModel?.usedMemory, "2.00 MB")
+        XCTAssertEqual(appState.activeMonitoringViewModel?.usedMemory, "2.0 MB")
         XCTAssertEqual(appState.activeMonitoringViewModel?.uptime, "2h 0m")
 
         // Tab A keeps its own numbers untouched.
